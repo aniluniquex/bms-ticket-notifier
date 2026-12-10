@@ -163,8 +163,12 @@ def parse_bms_url(url: str) -> dict:
     event_code = next((p for p in parts if re.fullmatch(r"et\d{6,}", p)), None)
     date_code = next((p for p in parts if re.fullmatch(r"\d{8}", p)), None)
     region = movie = None
+    venue = params.get("venue") or params.get("venuecode") or params.get("cid", "")
+    session = params.get("session") or params.get("sessionid") or params.get("sid", "")
 
-    if len(parts) >= 3 and parts[0] == "movies":
+    if len(parts) == 7 and parts[0] == "movies" and parts[2] == "seat-layout":
+        _, region, _, event_code, venue, session, date_code = parts
+    elif len(parts) >= 3 and parts[0] == "movies":
         region = parts[1]
         if parts[2] not in ("buytickets", event_code):
             movie = parts[2]
@@ -181,8 +185,6 @@ def parse_bms_url(url: str) -> dict:
     region = region or params.get("regionslug") or params.get("regioncode") or ""
     event_code = event_code or params.get("eventcode", "")
     date_code = date_code or params.get("datecode", "")
-    venue = params.get("venue") or params.get("venuecode") or params.get("cid", "")
-    session = params.get("session") or params.get("sessionid") or params.get("sid", "")
     if re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", region, re.I):
         result["region_slug"] = region.lower()
     if re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", movie or "", re.I):
@@ -192,7 +194,7 @@ def parse_bms_url(url: str) -> dict:
     if re.fullmatch(r"\d{8}", date_code):
         result["date_code"] = date_code
     if re.fullmatch(r"[a-z0-9]+", venue, re.I):
-        result["venue_code"] = venue
+        result["venue_code"] = venue.upper()
     if re.fullmatch(r"[a-z0-9_-]+", session, re.I):
         result["session_id"] = session
     return result
@@ -251,6 +253,9 @@ def build_booking_url(
     event_code = parsed.get("event_code")
     region_slug = parsed.get("region_slug")
     movie_slug = parsed.get("movie_slug")
+    if event_code and region_slug and parsed["venue_code"] and parsed["session_id"] and parsed["date_code"] and not movie_slug:
+        venue, session, date = parsed["venue_code"], parsed["session_id"], parsed["date_code"]
+        return f"https://in.bookmyshow.com/movies/{region_slug}/seat-layout/{event_code}/{venue}/{session}/{date}"
     if event_code and region_slug:
         base = (
             f"https://in.bookmyshow.com/movies/{region_slug}"

@@ -9,6 +9,7 @@ from .bms_client import (
     discover_movie_shows,
     fetch_seat_layout,
     filter_shows,
+    parse_bms_url,
 )
 from .detector import (
     build_seat_state,
@@ -211,6 +212,28 @@ class MonitorService:
             show_times=watch.show_times,
             screens=watch.screens,
         )
+        link = parse_bms_url(watch.bms_url)
+        pinned = all(link.get(key) for key in ("venue_code", "session_id", "date_code"))
+        direct_seat_show = None
+        if pinned:
+            identity = link["venue_code"], link["session_id"], link["date_code"]
+            filtered = [
+                show for show in all_shows
+                if (show.venue_code.upper(), show.session_id, show.date_code) == identity
+            ]
+            if not filtered:
+                venue_name = next(
+                    (show.venue_name for show in all_shows if show.venue_code.upper() == identity[0]),
+                    identity[0],
+                )
+                direct_seat_show = ShowInfo(
+                    venue_code=identity[0],
+                    session_id=identity[1],
+                    date_code=identity[2],
+                    venue_name=venue_name,
+                    time=watch.show_times.strip(),
+                    time_code="",
+                )
 
         with self._state_lock:
             self._latest_shows[watch.id] = {
@@ -236,6 +259,9 @@ class MonitorService:
         # Seat-row unblock detection
         seat_errors: list[str] = []
         eligible = [show for show in filtered if show.session_id and show.venue_code]
+        if direct_seat_show is not None:
+            eligible.append(direct_seat_show)
+            seat_errors.append("Linked show is absent from the listings. Using its booking session for seat checks.")
         if watch.notify_seat_unblock and watch.watch_rows.strip() and eligible:
             cursor = (old_state or {}).get("seat_cursor", 0) % len(eligible)
             for offset in range(min(len(eligible), MAX_SEAT_CHECKS_PER_WATCH)):
@@ -324,7 +350,7 @@ class MonitorService:
             f"(of {len(all_shows)} total), {len(events)} change(s)."
         )
         if seat_errors:
-            log_msg += f" Seat layout note: {seat_errors[0]}"
+            log_msg += " Seat layout note: " + " ".join(seat_errors[:2])
 
         self.storage.add_check_log(
             level=log_level,
