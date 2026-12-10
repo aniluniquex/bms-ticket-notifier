@@ -1,0 +1,13 @@
+name = "bms-ticket-notifier"
+main = "worker.mjs"
+compatibility_date = "2026-12-10"
+
+[assets]
+directory = "./assets"
+binding = "ASSETS"
+run_worker_first = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "bms-ticket-notifier"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
