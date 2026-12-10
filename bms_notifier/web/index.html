@@ -1,0 +1,1189 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>BMS Ticket &amp; Seat Row Notifier</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #131a2e;
+      --panel-2: #19223c;
+      --border: #273252;
+      --text: #e6ecff;
+      --muted: #93a3c8;
+      --accent: #e11d48;
+      --accent-2: #3b82f6;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top right, #1b1635 0%, var(--bg) 55%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.45;
+      min-height: 100vh;
+    }
+    .container { max-width: 1260px; margin: 0 auto; padding: 20px; }
+    header {
+      display: flex; flex-wrap: wrap; gap: 14px; align-items: center;
+      justify-content: space-between;
+      background: rgba(19, 26, 46, 0.9); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px 20px; margin-bottom: 20px;
+      backdrop-filter: blur(8px);
+    }
+    .brand h1 { margin: 0; font-size: 20px; display: flex; align-items: center; gap: 10px; }
+    .brand p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+    .status-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      background: var(--panel-2); border: 1px solid var(--border);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    .dot.on { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .dot.warn { background: var(--amber); }
+    .dot.off { background: var(--red); }
+
+    button {
+      cursor: pointer; border: 1px solid var(--border); border-radius: 8px;
+      padding: 8px 14px; font-size: 13px; font-weight: 600;
+      background: var(--panel-2); color: var(--text); transition: .15s;
+    }
+    button:hover { filter: brightness(1.14); }
+    button:disabled { opacity: .55; cursor: not-allowed; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.blue { background: var(--accent-2); border-color: var(--accent-2); color: #fff; }
+    button.sm { padding: 5px 10px; font-size: 12px; }
+    button.ghost { background: transparent; }
+
+    .grid {
+      display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 980px) { .grid { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 18px; margin-bottom: 20px;
+    }
+    .card h2 {
+      margin: 0 0 14px; font-size: 16px; display: flex;
+      justify-content: space-between; align-items: center;
+    }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .form-grid .full { grid-column: 1 / -1; }
+    @media (max-width: 640px) { .form-grid { grid-template-columns: 1fr; } }
+
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
+    input[type="text"], input[type="password"], input[type="number"], select, textarea {
+      width: 100%; padding: 9px 11px; border-radius: 8px;
+      background: #0d1324; border: 1px solid var(--border);
+      color: var(--text); font-size: 13px; outline: none;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent-2); }
+    .hint { font-size: 11px; color: var(--muted); margin-top: 4px; }
+    .row-flex { display: flex; gap: 8px; align-items: center; }
+    .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+    .chk {
+      display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text);
+      background: #0d1324; border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px;
+      cursor: pointer;
+    }
+    .chk input { margin: 0; }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .chip {
+      font-size: 12px; padding: 4px 10px; border-radius: 999px;
+      background: #0d1324; border: 1px solid var(--border); color: var(--muted);
+      cursor: pointer; user-select: none;
+    }
+    .chip.active { background: rgba(59, 130, 246, 0.22); border-color: var(--accent-2); color: #fff; }
+
+    .watch-item {
+      border: 1px solid var(--border); background: #0e1528;
+      border-radius: 10px; padding: 13px; margin-bottom: 10px;
+    }
+    .watch-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .watch-title { font-weight: 700; font-size: 14px; }
+    .watch-meta { font-size: 12px; color: var(--muted); margin-top: 4px; word-break: break-word; }
+    .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .badge {
+      font-size: 11px; padding: 3px 8px; border-radius: 6px;
+      background: var(--panel-2); border: 1px solid var(--border); color: var(--muted);
+    }
+    .badge.green { color: #86efac; border-color: rgba(34,197,94,.4); }
+    .badge.amber { color: #fde68a; border-color: rgba(245,158,11,.4); }
+
+    .venue-block {
+      border-top: 1px solid var(--border); padding-top: 10px; margin-top: 10px;
+    }
+    .venue-block:first-child { border-top: none; padding-top: 0; margin-top: 0; }
+    .show-row {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 8px; padding: 7px 10px; margin-top: 6px; border-radius: 8px;
+      background: #0d1324; border: 1px solid var(--border); font-size: 12px;
+    }
+    .log-list { max-height: 280px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+    .log-entry {
+      background: #0d1324; border: 1px solid var(--border); border-radius: 8px;
+      padding: 8px 10px; font-size: 12px;
+    }
+    .log-entry .ts { color: var(--muted); font-size: 11px; }
+
+    .toast {
+      position: fixed; right: 20px; bottom: 20px; z-index: 100;
+      padding: 11px 16px; border-radius: 10px; font-size: 13px; font-weight: 600;
+      background: var(--panel-2); border: 1px solid var(--accent-2);
+      box-shadow: 0 10px 28px rgba(0,0,0,.45); display: none;
+    }
+
+    /* Seat Map Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(5, 8, 18, 0.8);
+      display: none; align-items: center; justify-content: center; padding: 20px; z-index: 90;
+    }
+    .modal {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      max-width: 820px; width: 100%; max-height: 88vh; overflow: auto; padding: 20px;
+    }
+    .seat-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .seat-row-lbl { width: 36px; font-weight: 700; font-size: 12px; color: var(--muted); }
+    .seat-cells { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
+    .seat-box {
+      min-width: 28px; height: 24px; padding: 0 4px; border-radius: 5px;
+      font-size: 10px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center;
+      border: 1px solid transparent;
+    }
+    .seat-AVAILABLE { background: rgba(34,197,94,.2); border-color: #22c55e; color: #86efac; }
+    .seat-BOOKED { background: rgba(148,163,184,.12); border-color: #334155; color: #64748b; }
+    .seat-BLOCKED { background: rgba(245,158,11,.18); border-color: #f59e0b; color: #fde68a; }
+    .seat-LOCKED { background: rgba(239,68,68,.2); border-color: #ef4444; color: #fca5a5; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1>🎟️ BMS Ticket &amp; Seat Row Notifier</h1>
+        <p>Monitors BookMyShow ticket releases, new theatre shows, and unblocked seat rows → Telegram alerts</p>
+      </div>
+      <div class="status-bar">
+        <span class="pill"><span id="monDot" class="dot"></span><span id="monText">Loading...</span></span>
+        <span class="pill"><span id="tgDot" class="dot"></span><span id="tgText">Telegram</span></span>
+        <span class="pill" id="lastChecked">Last check pending</span>
+        <button id="cloudSignOut" class="sm" type="button" hidden>Sign out</button>
+        <button id="btnStart" class="blue sm" onclick="toggleMonitor(true)">▶ Start</button>
+        <button id="btnStop" class="sm" onclick="toggleMonitor(false)">⏸ Pause</button>
+        <button id="btnCheckNow" class="primary sm" onclick="checkNow()">⚡ Check Now</button>
+      </div>
+    </header>
+
+    <form id="cloudLogin" class="card" hidden>
+      <label for="cloudAccessKey">Dashboard access key</label>
+      <div class="row-flex">
+        <input id="cloudAccessKey" type="password" required autocomplete="current-password" />
+        <button class="primary" type="submit">Sign in</button>
+      </div>
+      <p class="hint">Cloud requests are processed on the next GitHub Actions run.</p>
+    </form>
+    <div class="grid" id="dashboard">
+      <div>
+        <!-- Add / Edit Watch -->
+        <div class="card">
+          <h2>
+            <span id="formTitle">➕ Add Movie / Theatre / Seat Watch</span>
+            <button id="btnCancelEdit" class="sm ghost" style="display:none" onclick="resetForm()">Cancel Edit</button>
+          </h2>
+          <input type="hidden" id="watchId" />
+          <div class="form-grid">
+            <div class="full">
+              <form id="movieSearchForm">
+                <label for="movieSearch">Search movies</label>
+                <div class="row-flex">
+                  <input type="text" id="movieSearch" minlength="2" maxlength="120" required />
+                  <button type="submit" class="sm blue">Search</button>
+                </div>
+              </form>
+              <div class="chips" id="movieMatches"></div>
+              <div class="hint" id="movieSearchStatus" role="status"></div>
+              <details id="movieCredits" hidden class="hint">
+                <summary>Movie search credits</summary>
+                <a href="https://www.themoviedb.org/" rel="noopener noreferrer">
+                  <img width="65" alt="TMDB" src="https://www.themoviedb.org/assets/2/v4/logos/v2/blue_short-8e7b30f73a4020692ccca9c88bafe5dcb6f8a62a4c6bc55cd9ba82bb2cd95f6c.svg" />
+                </a>
+                <p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+              </details>
+            </div>
+            <div>
+              <label>Watch Name</label>
+              <input type="text" id="watchName" placeholder="e.g. Coolie IMAX / Row G Watch" />
+            </div>
+            <div>
+              <label for="watchUrl">BookMyShow movie or show URL</label>
+              <div class="row-flex">
+                <input type="text" id="watchUrl" placeholder="https://in.bookmyshow.com/movies/hyderabad/…" />
+                <button class="blue sm" type="button" onclick="discoverUrl()" id="btnDiscover">Discover</button>
+              </div>
+            </div>
+
+            <div class="full" id="discoverBox" style="display:none; background:#0d1324; border:1px solid var(--border); border-radius:10px; padding:12px;">
+              <div style="font-size:12px; font-weight:700; margin-bottom:6px;" id="discoverMovieTitle"></div>
+              <div class="hint">Select dates for your watch. Click Discover again to load shows for those dates.</div>
+              <div class="chips" id="discoverDates"></div>
+              <div class="form-grid" style="margin-top:10px">
+                <div>
+                  <label for="discoverTheatre">Theatre</label>
+                  <select id="discoverTheatre"></select>
+                </div>
+                <div>
+                  <label for="discoverScreen">Screen or show label</label>
+                  <select id="discoverScreen"></select>
+                </div>
+                <div class="full">
+                  <label for="discoverShow">Showtime (IST)</label>
+                  <select id="discoverShow"></select>
+                </div>
+              </div>
+              <p class="hint" id="discoverStatus" role="status"></p>
+              <div class="row-flex" style="flex-wrap:wrap">
+                <button class="sm" id="useDiscoveredTheatre" type="button">Add theatre</button>
+                <button class="sm blue" id="useDiscoveredShow" type="button">Use this show</button>
+                <button class="sm" id="discoverRows" type="button">Load seating rows</button>
+              </div>
+              <div class="chips" id="discoverRowChoices"></div>
+              <div class="hint" id="discoverRowStatus" role="status"></div>
+            </div>
+
+            <div>
+              <label for="catalogTheatre">Hyderabad theatre</label>
+              <div class="row-flex">
+                <select id="catalogTheatre" disabled aria-describedby="catalogStatus">
+                  <option value="">Loading theatres…</option>
+                </select>
+                <button id="addCatalogTheatre" class="sm" type="button" disabled>Add</button>
+              </div>
+            </div>
+            <div>
+              <label for="catalogScreen">Screens at this theatre</label>
+              <select id="catalogScreen" disabled aria-describedby="catalogStatus">
+                <option value="">Select a theatre first</option>
+              </select>
+            </div>
+            <div class="full hint" id="catalogStatus" role="status">
+              Use a screen label only when the show source identifies it.
+            </div>
+            <div>
+              <label for="watchTheatres">Selected Theatres (comma-separated)</label>
+              <input type="text" id="watchTheatres" placeholder="e.g. PVR, IMAX, AGS (empty = all)" />
+              <div class="hint">Notifies when any matched theatre adds a show.</div>
+            </div>
+            <div>
+              <label>Dates (YYYYMMDD, comma-separated)</label>
+              <input type="text" id="watchDates" placeholder="e.g. 20261212, 20261213 (empty = URL/default)" />
+            </div>
+
+            <div>
+              <label>Time Periods</label>
+              <input type="text" id="watchPeriods" placeholder="morning, afternoon, evening, night" />
+            </div>
+            <div>
+              <label for="watchScreens">Screen labels (optional)</label>
+              <input type="text" id="watchScreens" placeholder="e.g. Dolby Cinema or Screen 8" />
+              <div class="hint">Matches the label reported for each show.</div>
+            </div>
+            <div>
+              <label>Specific Showtimes (optional)</label>
+              <input type="text" id="watchShowTimes" placeholder="e.g. 07:20 PM, 10:30 PM" />
+            </div>
+
+            <div>
+              <label>Selected Rows / Seats to Unblock</label>
+              <input type="text" id="watchRows" placeholder="e.g. G, H, J or G5-G12 or *" />
+              <div class="hint">Alerts when blocked/sold seats in these rows become available.</div>
+            </div>
+            <div>
+              <label>Min Adjacent Seats Required</label>
+              <input type="number" id="watchAdj" min="1" max="20" value="1" />
+              <div class="hint">1 = any seat in row; 2+ = at least N seats together.</div>
+            </div>
+
+            <div class="full">
+              <label>Alert Triggers</label>
+              <div class="checks">
+                <label class="chk"><input type="checkbox" id="chkRelease" checked /> Ticket release / new dates</label>
+                <label class="chk"><input type="checkbox" id="chkNewShow" checked /> Selected theatre added show</label>
+                <label class="chk"><input type="checkbox" id="chkCatBack" checked /> Sold-out category reopened</label>
+                <label class="chk"><input type="checkbox" id="chkSeatUnblock" checked /> Selected rows seats unblocked</label>
+                <label class="chk full" style="grid-column:1 / -1;"><input type="checkbox" id="chkInitialSeats" checked /> Alert on first check if watched row seats are already open</label>
+              </div>
+            </div>
+
+            <div class="full row-flex" style="justify-content:flex-end;">
+              <button class="primary" type="button" onclick="saveWatch()">💾 Save Watch</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Active Watches -->
+        <div class="card">
+          <h2><span>📋 Configured Watches</span><span class="hint" id="watchCountLbl"></span></h2>
+          <div id="watchesList"></div>
+        </div>
+
+        <!-- Live Showtimes -->
+        <div class="card">
+          <h2><span>🎬 Live Fetched Showtimes</span><span class="hint">Click "Inspect Seats" to view rows &amp; blocked seats</span></h2>
+          <div id="liveShows"></div>
+        </div>
+      </div>
+
+      <div>
+        <!-- Telegram & Monitor Settings -->
+        <div class="card">
+          <h2><span>📲 Telegram &amp; Monitor Settings</span></h2>
+          <div class="form-grid">
+            <div class="full">
+              <label>Telegram Bot Token <span id="tokenMaskHint" style="color:var(--green)"></span></label>
+              <input type="password" id="setTgToken" placeholder="123456789:ABCdef... (leave blank to keep saved)" />
+              <div class="hint">Create a bot via <b>@BotFather</b> on Telegram to get this token.</div>
+            </div>
+            <div class="full">
+              <label>Telegram Chat ID(s)</label>
+              <input type="text" id="setTgChat" placeholder="e.g. 987654321 (comma-separated for multiple)" />
+              <div class="hint">Message your bot first, then get your ID via <b>@userinfobot</b>.</div>
+            </div>
+            <div>
+              <label>Check Interval (seconds)</label>
+              <input type="number" id="setInterval" min="15" value="60" />
+            </div>
+            <div>
+              <label>Seat Layout Fetch Mode</label>
+              <select id="setSeatMode">
+                <option value="auto">Auto (API → Playwright Browser)</option>
+                <option value="api">Direct HTTP API only</option>
+                <option value="browser">Playwright Browser only</option>
+              </select>
+            </div>
+            <div class="full">
+              <label>Optional BMS Session Cookie (for seat layout WAF)</label>
+              <input type="password" id="setCookie" placeholder="Paste BookMyShow cookie if seat layout returns 403" />
+            </div>
+            <div class="full">
+              <label>Optional Custom Seat Layout API URL</label>
+              <input type="text" id="setSeatApiUrl" placeholder="Optional override URL with {venue_code} &amp; {session_id}" />
+            </div>
+            <div class="full row-flex" style="justify-content:space-between;">
+              <button class="blue" type="button" onclick="testTelegram()">🔔 Send Test Telegram</button>
+              <button class="primary" type="button" onclick="saveSettings()">💾 Save Settings</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Notification History -->
+        <div class="card">
+          <h2><span>🔔 Sent Notifications</span></h2>
+          <div class="log-list" id="notifList"></div>
+        </div>
+
+        <!-- Check Activity Log -->
+        <div class="card">
+          <h2><span>📝 Monitor Activity Log</span></h2>
+          <div class="log-list" id="checkLogList"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Seat Layout Inspector Modal -->
+  <div class="modal-backdrop" id="seatModal" onclick="if(event.target===this) closeSeatModal()">
+    <div class="modal">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <div>
+          <h3 style="margin:0; font-size:16px;" id="seatModalTitle">Seat Layout</h3>
+          <div style="font-size:12px; color:var(--muted);" id="seatModalSub"></div>
+        </div>
+        <button class="sm" onclick="closeSeatModal()">✕ Close</button>
+      </div>
+      <div class="chips" style="margin-bottom:12px;">
+        <span class="seat-box seat-AVAILABLE">Available</span>
+        <span class="seat-box seat-BLOCKED">Blocked</span>
+        <span class="seat-box seat-LOCKED">Locked</span>
+        <span class="seat-box seat-BOOKED">Booked</span>
+      </div>
+      <div id="seatModalBody"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    let appState = { watches: [], latest_shows: {} };
+    let cloudMode = false;
+    let dashboardKey = "";
+    let activeSeatWatchId = "";
+    let cinemaCatalog = new Map();
+    const catalogTheatre = document.getElementById("catalogTheatre");
+    const catalogScreen = document.getElementById("catalogScreen");
+    const catalogStatus = document.getElementById("catalogStatus");
+    const addCatalogTheatre = document.getElementById("addCatalogTheatre");
+
+    function showToast(msg, isErr = false) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.style.borderColor = isErr ? "var(--red)" : "var(--green)";
+      el.style.display = "block";
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => { el.style.display = "none"; }, 3600);
+    }
+
+    function esc(s) {
+      return String(s ?? "")
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    async function api(path, opts = {}) {
+      const headers = { "Content-Type": "application/json" };
+      if (cloudMode && dashboardKey) headers.Authorization = "Bearer " + dashboardKey;
+      const res = await fetch(path, {
+        ...opts,
+        headers,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || data.message || `HTTP ${res.status}`);
+      if (res.status === 202 && data.job && !path.startsWith("/api/jobs/")) {
+        showToast("Queued for the next GitHub Actions run.");
+        for (let attempt = 0; attempt < 72; attempt++) {
+          await new Promise(resolve => setTimeout(resolve, 10000));
+          const result = await api("/api/jobs/" + encodeURIComponent(data.job));
+          if (!result.job) return result;
+        }
+        throw new Error("The request is still queued. Check GitHub Actions for the next run.");
+      }
+      return data;
+    }
+
+    function updateCatalogScreens() {
+      const cinema = cinemaCatalog.get(catalogTheatre.value);
+      const screens = cinema?.screens ?? [];
+      let placeholder = "Choose a screen";
+      if (!cinema) placeholder = "Select a theatre first";
+      else if (!screens.length) placeholder = "Screen unknown";
+      catalogScreen.replaceChildren(new Option(placeholder, ""));
+      for (const screen of screens) catalogScreen.add(new Option(screen, screen));
+      catalogScreen.disabled = screens.length === 0;
+      addCatalogTheatre.disabled = !cinema;
+      const note = cinema?.partial ? "Some screens at this theatre may be missing. " : "";
+      catalogStatus.textContent = note + "Use a screen label only when the show source identifies it.";
+    }
+
+    async function loadCinemaCatalog() {
+      try {
+        const { cinemas } = await api("/api/cinemas/hyderabad");
+        cinemaCatalog = new Map(cinemas.map(cinema => [cinema.name, cinema]));
+        catalogTheatre.replaceChildren(new Option("Choose a theatre", ""));
+        for (const name of cinemaCatalog.keys()) catalogTheatre.add(new Option(name, name));
+        catalogTheatre.disabled = false;
+      } catch (error) {
+        catalogTheatre.replaceChildren(new Option("Catalog unavailable", ""));
+        catalogStatus.textContent = error.message + " You can still enter a theatre below.";
+      }
+    }
+
+    catalogTheatre.addEventListener("change", updateCatalogScreens);
+    function addTheatreFilter(value) {
+      const field = document.getElementById("watchTheatres");
+      const selected = field.value.split(",").map(value => value.trim()).filter(Boolean);
+      if (selected.some(item => item.toLowerCase() === value.toLowerCase())) return;
+      selected.push(value);
+      field.value = selected.join(", ");
+      showToast("Theatre added to this watch.");
+    }
+
+    addCatalogTheatre.addEventListener("click", () => {
+      const cinema = cinemaCatalog.get(catalogTheatre.value);
+      if (cinema) {
+        addTheatreFilter(cinema.match);
+        if (catalogScreen.value) document.getElementById("watchScreens").value = catalogScreen.value;
+      }
+    });
+
+    async function loadStatus(populateSettings = false) {
+      try {
+        const data = await api("/api/status");
+        appState = data;
+        renderHeader(data.monitor);
+        renderWatches(data.watches);
+        renderLiveShows(data.watches, data.latest_shows);
+        renderNotifications(data.notifications);
+        renderLogs(data.logs);
+        if (populateSettings) fillSettingsForm(data.settings);
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    function renderHeader(mon) {
+      const dot = document.getElementById("monDot");
+      const txt = document.getElementById("monText");
+      if (mon.checking) {
+        dot.className = "dot warn";
+        txt.textContent = "Checking now...";
+      } else if (mon.running) {
+        dot.className = "dot on";
+        txt.textContent = `Running (${mon.check_interval_sec}s)`;
+      } else {
+        dot.className = "dot off";
+        txt.textContent = "Paused";
+      }
+      document.getElementById("btnStart").disabled = mon.running;
+      document.getElementById("btnStop").disabled = !mon.running;
+
+      const tgDot = document.getElementById("tgDot");
+      const tgText = document.getElementById("tgText");
+      tgDot.className = "dot " + (mon.telegram_configured ? "on" : "off");
+      tgText.textContent = mon.telegram_configured ? "Telegram Ready" : "Telegram Not Set";
+      document.getElementById("lastChecked").textContent = mon.last_check_at
+        ? "Last checked " + formatIST(mon.last_check_at) : "Last check pending";
+    }
+
+    function formatIST(value) {
+      const date = new Date(value);
+      return Number.isNaN(date.getTime()) ? "" : new Intl.DateTimeFormat("en-IN", {
+        dateStyle: "medium", timeStyle: "medium", timeZone: "Asia/Kolkata",
+      }).format(date) + " IST";
+    }
+
+    function fillSettingsForm(s) {
+      document.getElementById("setTgChat").value = s.telegram_chat_id || "";
+      document.getElementById("setInterval").value = s.check_interval_sec || 60;
+      document.getElementById("setSeatMode").value = s.seat_fetch_mode || "auto";
+      document.getElementById("setSeatApiUrl").value = s.seat_api_url || "";
+      document.getElementById("tokenMaskHint").textContent = s.telegram_bot_token_masked
+        ? `(Saved: ${s.telegram_bot_token_masked})` : "";
+      if (cloudMode) {
+        document.getElementById("setInterval").min = 300;
+        for (const id of ["setTgToken", "setTgChat", "setSeatMode", "setCookie", "setSeatApiUrl"]) {
+          document.getElementById(id).parentElement.hidden = true;
+        }
+      }
+    }
+
+    function renderWatches(watches) {
+      document.getElementById("watchCountLbl").textContent = `${watches.length} watch(es)`;
+      const root = document.getElementById("watchesList");
+      if (!watches.length) {
+        root.innerHTML = `<div class="hint">No watches yet. Add a BookMyShow movie URL above to start monitoring.</div>`;
+        return;
+      }
+      root.innerHTML = watches.map(w => `
+        <div class="watch-item">
+          <div class="watch-top">
+            <div>
+              <div class="watch-title">${w.enabled ? "🟢" : "⏸️"} ${esc(w.name)}</div>
+              <div class="watch-meta">${esc(w.bms_url)}</div>
+            </div>
+            <div class="row-flex">
+              <button class="sm" onclick="checkOne('${esc(w.id)}')">Check</button>
+              <button class="sm" onclick="toggleWatch('${esc(w.id)}')">${w.enabled ? "Pause" : "Resume"}</button>
+              <button class="sm" onclick="editWatch('${esc(w.id)}')">Edit</button>
+              <button class="sm" onclick="deleteWatch('${esc(w.id)}')">🗑</button>
+            </div>
+          </div>
+          <div class="badges">
+            ${w.theatres ? `<span class="badge green">🏛️ Theatres: ${esc(w.theatres)}</span>` : `<span class="badge">🏛️ All Theatres</span>`}
+            ${w.dates ? `<span class="badge">📅 Dates: ${esc(w.dates)}</span>` : ""}
+            ${w.time_periods ? `<span class="badge">🕒 ${esc(w.time_periods)}</span>` : ""}
+            ${w.show_times ? `<span class="badge">⏰ ${esc(w.show_times)}</span>` : ""}
+            ${w.watch_rows ? `<span class="badge amber">💺 Rows/Seats: ${esc(w.watch_rows)} (min ${w.min_adjacent_seats} adj)</span>` : ""}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function renderLiveShows(watches, latest) {
+      const root = document.getElementById("liveShows");
+      const entries = Object.values(latest || {});
+      if (!entries.length) {
+        root.innerHTML = `<div class="hint">Click <b>Check Now</b> or <b>Check</b> on a watch to load live showtimes.</div>`;
+        return;
+      }
+      root.innerHTML = entries.map(entry => {
+        const w = watches.find(x => x.id === entry.watch_id);
+        const wUrl = w ? w.bms_url : "";
+        const byVenue = Object.create(null);
+        for (const s of (entry.shows || [])) {
+          (byVenue[s.venue_name] = byVenue[s.venue_name] || []).push(s);
+        }
+        const venueHtml = Object.entries(byVenue).map(([vname, shows]) => `
+          <div class="venue-block">
+            <div style="font-weight:700; font-size:13px;">${esc(vname)}</div>
+            ${shows.map(s => {
+              const cats = (s.categories || []).map(c => `${c.icon} ${esc(c.name)} ₹${esc(c.price)}`).join(" • ");
+              return `
+                <div class="show-row">
+                  <div>
+                    <b>${esc(s.time)}</b> [${esc(s.date_code)}] ${s.screen_attr ? `<span class="badge">${esc(s.screen_attr)}</span>` : ""}
+                    <div class="hint">${cats || "No category pricing info"}</div>
+                  </div>
+                  <button class="sm blue" data-inspect="${esc(JSON.stringify([entry.watch_id, wUrl, s.venue_code, s.session_id, s.venue_name, s.date_code, s.time]))}">
+                    💺 Inspect Seats
+                  </button>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        `).join("") || `<div class="hint">No matching showtimes found yet (${entry.total_unfiltered || 0} unfiltered).</div>`;
+
+        return `
+          <div class="watch-item">
+            <div style="font-weight:700; font-size:14px; margin-bottom:6px;">
+              ${esc(entry.movie?.name || w?.name || "Movie")}
+              <span class="hint">(${(entry.shows || []).length} matched shows)</span>
+            </div>
+            ${venueHtml}
+          </div>
+        `;
+      }).join("");
+      root.onclick = event => {
+        const button = event.target.closest("[data-inspect]");
+        if (button) inspectSeats(...JSON.parse(button.dataset.inspect));
+      };
+    }
+
+    function renderNotifications(items) {
+      const root = document.getElementById("notifList");
+      if (!items.length) {
+        root.innerHTML = `<div class="hint">No notifications sent yet.</div>`;
+        return;
+      }
+      root.innerHTML = items.map(n => `
+        <div class="log-entry">
+          <div>${n.status === "sent" ? "✅" : "❌"} <b>[${esc(n.channel)}]</b> ${esc(n.summary)}</div>
+          <div class="ts">${esc(n.watch_name)} • ${esc(n.created_at)}</div>
+          ${n.details ? `<div class="hint">${esc(n.details)}</div>` : ""}
+        </div>
+      `).join("");
+    }
+
+    function renderLogs(logs) {
+      const root = document.getElementById("checkLogList");
+      if (!logs.length) {
+        root.innerHTML = `<div class="hint">No check logs yet.</div>`;
+        return;
+      }
+      root.innerHTML = logs.map(l => `
+        <div class="log-entry">
+          <div>${l.level === "error" ? "❌" : l.level === "warning" ? "⚠️" : "ℹ️"} <b>${esc(l.watch_name || "Monitor")}</b>: ${esc(l.message)}</div>
+          <div class="ts">${esc(formatIST(l.created_at))}</div>
+        </div>
+      `).join("");
+    }
+
+    const discovered = {
+      url: "",
+      shows: [],
+      revision: 0,
+      rowRevision: 0,
+      choices: [],
+      theatre: document.getElementById("discoverTheatre"),
+      screen: document.getElementById("discoverScreen"),
+      show: document.getElementById("discoverShow"),
+      rows: document.getElementById("discoverRowChoices"),
+      rowStatus: document.getElementById("discoverRowStatus"),
+      loadRows: document.getElementById("discoverRows"),
+    };
+
+    function fillOptions(field, options, emptyLabel) {
+      field.replaceChildren();
+      for (const [value, label] of options) field.add(new Option(label, value));
+      if (!options.length) field.add(new Option(emptyLabel, ""));
+      field.disabled = !options.length;
+    }
+
+    function selectedDiscoveredShow() {
+      return discovered.choices[discovered.show.selectedIndex];
+    }
+
+    function resetDiscoveredRows() {
+      discovered.rowRevision += 1;
+      discovered.rows.replaceChildren();
+      discovered.rowStatus.textContent = "";
+      const show = selectedDiscoveredShow();
+      discovered.loadRows.disabled = !show?.session_id || !show?.venue_code;
+      document.getElementById("useDiscoveredShow").disabled =
+        !show?.venue_code || !show?.date_code || !show?.time;
+    }
+
+    function updateDiscoveredShows() {
+      discovered.choices = discovered.shows.filter(show =>
+        show.venue_code === discovered.theatre.value &&
+        (!discovered.screen.value || show.screen_attr === discovered.screen.value)
+      );
+      fillOptions(discovered.show, discovered.choices.map((show, index) => [
+        String(index),
+        [
+          show.date_code.replace(/^(\d{4})(\d{2})(\d{2})$/, "$3/$2/$1") || "Date unavailable",
+          show.time || "Time unavailable",
+          show.screen_attr || "Screen unknown",
+        ].join(" \u00b7 "),
+      ]), "No showtimes returned");
+      resetDiscoveredRows();
+    }
+
+    function updateDiscoveredScreens() {
+      const venue = discovered.theatre.value;
+      const shows = discovered.shows.filter(show => show.venue_code === venue);
+      const labels = [...new Set(shows.map(show => show.screen_attr).filter(Boolean))].sort();
+      fillOptions(discovered.screen, labels.length ? [
+        ["", "All shows at this theatre"],
+        ...labels.map(label => [label, label]),
+      ] : [], "Screen unknown");
+      document.getElementById("useDiscoveredTheatre").disabled = !venue;
+      updateDiscoveredShows();
+    }
+
+    function makeFilterButton(inputId, value, label) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "chip";
+      button.textContent = label;
+      const field = document.getElementById(inputId);
+      const selected = field.value.split(",").some(item =>
+        item.trim().toLowerCase() === value.toLowerCase());
+      button.classList.toggle("active", selected);
+      button.setAttribute("aria-pressed", String(selected));
+      button.addEventListener("click", () => {
+        toggleToken(inputId, value, button);
+        button.setAttribute("aria-pressed", String(button.classList.contains("active")));
+      });
+      return button;
+    }
+
+    function clearDiscovery() {
+      discovered.revision += 1;
+      discovered.rowRevision += 1;
+      document.getElementById("discoverBox").style.display = "none";
+    }
+
+    document.getElementById("movieSearchForm").addEventListener("submit", async event => {
+      event.preventDefault();
+      const query = document.getElementById("movieSearch").value.trim();
+      const results = document.getElementById("movieMatches");
+      const status = document.getElementById("movieSearchStatus");
+      results.replaceChildren();
+      status.textContent = "Searching...";
+      try {
+        const { movies, tmdb, unavailable } = await api("/api/movies/search?q=" + encodeURIComponent(query));
+        if (document.getElementById("movieSearch").value.trim() !== query) return;
+        document.getElementById("movieCredits").hidden = !tmdb;
+        status.textContent = unavailable ? "Poster search is temporarily unavailable." :
+          movies.length ? "" : "No matches. You can paste a BookMyShow link below.";
+        for (const movie of movies) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "sm";
+          if (movie.poster) {
+            const poster = document.createElement("img");
+            poster.src = movie.poster;
+            poster.width = 44;
+            poster.alt = "";
+            poster.loading = "lazy";
+            poster.style.display = "block";
+            button.append(poster);
+          }
+          button.append([movie.title, movie.year].filter(Boolean).join(" "));
+          button.addEventListener("click", () => {
+            clearDiscovery();
+            document.getElementById("watchName").value = movie.title;
+            document.getElementById("watchUrl").value = movie.bms_url || "";
+            if (movie.bms_url) {
+              status.textContent = "Movie selected. Choose a theatre below.";
+            } else {
+              status.textContent = "Paste this movie's BookMyShow link to use it for monitoring.";
+              document.getElementById("watchUrl").focus();
+            }
+          });
+          results.append(button);
+        }
+      } catch (error) {
+        status.textContent = error.message;
+      }
+    });
+
+    async function discoverUrl() {
+      const bmsUrl = document.getElementById("watchUrl").value.trim();
+      const dates = document.getElementById("watchDates").value.trim();
+      if (!bmsUrl) return showToast("Enter a BookMyShow movie or show URL first.", true);
+      clearDiscovery();
+      const revision = discovered.revision;
+      const btn = document.getElementById("btnDiscover");
+      btn.disabled = true;
+      btn.textContent = "Loading...";
+      try {
+        const result = await api("/api/discover", {
+          method: "POST",
+          body: JSON.stringify({ bms_url: bmsUrl, dates }),
+        });
+        if (discovered.revision !== revision) return;
+        if (result.error) throw new Error(result.error);
+        discovered.url = bmsUrl;
+        discovered.shows = result.shows ?? [];
+        const title = result.movie?.name;
+        document.getElementById("discoverMovieTitle").textContent =
+          [title, result.movie?.language?.replace(/\u0007/g, "/")].filter(Boolean).join(" \u00b7 ");
+        const watchName = document.getElementById("watchName");
+        if (!watchName.value.trim() && title && title !== "Unknown Movie") watchName.value = title;
+
+        const discoveredDates = document.getElementById("discoverDates");
+        discoveredDates.replaceChildren();
+        for (const date of result.dates ?? []) {
+          if (!/^\d{8}$/.test(date.date_code)) continue;
+          discoveredDates.append(makeFilterButton(
+            "watchDates", date.date_code, date.date_code + " \u00b7 " + date.status,
+          ));
+        }
+        const venues = result.venues ?? [];
+        fillOptions(discovered.theatre, venues.map(venue => [
+          venue.venue_code, venue.venue_name,
+        ]), "No theatres returned");
+        updateDiscoveredScreens();
+        document.getElementById("discoverStatus").textContent = venues.length ?
+          "Use this show to save its theatre, screen label, date and time." :
+          "No theatres with identified showtimes were returned. You can still save a watch.";
+        document.getElementById("discoverBox").style.display = "block";
+      } catch (error) {
+        if (discovered.revision === revision) showToast(error.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Discover";
+      }
+    }
+
+    discovered.theatre.addEventListener("change", updateDiscoveredScreens);
+    discovered.screen.addEventListener("change", updateDiscoveredShows);
+    discovered.show.addEventListener("change", resetDiscoveredRows);
+    document.getElementById("watchUrl").addEventListener("input", clearDiscovery);
+    document.getElementById("useDiscoveredTheatre").addEventListener("click", () => {
+      const code = discovered.theatre.value;
+      if (code) addTheatreFilter(code);
+    });
+    document.getElementById("useDiscoveredShow").addEventListener("click", () => {
+      const show = selectedDiscoveredShow();
+      if (!show?.venue_code || !show.date_code || !show.time) return;
+      document.getElementById("watchTheatres").value = show.venue_code;
+      document.getElementById("watchDates").value = show.date_code;
+      document.getElementById("watchShowTimes").value = show.time;
+      document.getElementById("watchScreens").value = show.screen_attr;
+      document.getElementById("watchPeriods").value = "";
+      showToast("Watch filters set to this theatre, date and time.");
+    });
+    discovered.loadRows.addEventListener("click", async () => {
+      const show = selectedDiscoveredShow();
+      if (!show?.session_id || !show?.venue_code) return;
+      resetDiscoveredRows();
+      const revision = discovered.rowRevision;
+      discovered.loadRows.disabled = true;
+      discovered.rowStatus.textContent = "Loading seating rows...";
+      try {
+        const { layout } = await api("/api/seat-layout", {
+          method: "POST",
+          body: JSON.stringify({
+            bms_url: discovered.url,
+            venue_code: show.venue_code,
+            session_id: show.session_id,
+            venue_name: show.venue_name,
+            date_code: show.date_code,
+            show_time: show.time,
+            api_only: true,
+          }),
+        });
+        if (discovered.rowRevision !== revision) return;
+        const rowIds = Object.keys(layout.rows ?? {});
+        for (const rowId of rowIds) {
+          if (rowId && !rowId.includes(",")) {
+            discovered.rows.append(makeFilterButton("watchRows", rowId, "Row " + rowId));
+          }
+        }
+        discovered.rowStatus.textContent = discovered.rows.childElementCount ?
+          "Choose rows to add to this watch." : layout.error || "No seating rows returned.";
+      } catch (error) {
+        if (discovered.rowRevision === revision) discovered.rowStatus.textContent = error.message;
+      } finally {
+        if (discovered.rowRevision === revision) discovered.loadRows.disabled = false;
+      }
+    });
+
+    function toggleToken(inputId, val, chipEl) {
+      const inp = document.getElementById(inputId);
+      const tokens = inp.value.split(",").map(s => s.trim()).filter(Boolean);
+      const idx = tokens.findIndex(t => t.toLowerCase() === val.toLowerCase());
+      if (idx >= 0) {
+        tokens.splice(idx, 1);
+        chipEl.classList.remove("active");
+      } else {
+        tokens.push(val);
+        chipEl.classList.add("active");
+      }
+      inp.value = tokens.join(", ");
+    }
+
+    async function saveWatch() {
+      const payload = {
+        id: document.getElementById("watchId").value.trim(),
+        name: document.getElementById("watchName").value.trim() || "Movie Watch",
+        bms_url: document.getElementById("watchUrl").value.trim(),
+        theatres: document.getElementById("watchTheatres").value.trim(),
+        screens: document.getElementById("watchScreens").value.trim(),
+        dates: document.getElementById("watchDates").value.trim(),
+        time_periods: document.getElementById("watchPeriods").value.trim(),
+        show_times: document.getElementById("watchShowTimes").value.trim(),
+        watch_rows: document.getElementById("watchRows").value.trim(),
+        min_adjacent_seats: parseInt(document.getElementById("watchAdj").value || "1", 10),
+        notify_ticket_release: document.getElementById("chkRelease").checked,
+        notify_new_show: document.getElementById("chkNewShow").checked,
+        notify_category_back: document.getElementById("chkCatBack").checked,
+        notify_seat_unblock: document.getElementById("chkSeatUnblock").checked,
+        notify_initial_seats: document.getElementById("chkInitialSeats").checked,
+        enabled: appState.watches.find(watch => watch.id === document.getElementById("watchId").value)?.enabled ?? true,
+      };
+      if (!payload.bms_url) return showToast("BookMyShow URL is required.", true);
+      try {
+        await api("/api/watches", { method: "POST", body: JSON.stringify(payload) });
+        showToast("Watch saved!");
+        resetForm();
+        await loadStatus();
+      } catch (e) {
+        showToast(e.message, true);
+      }
+    }
+
+    function editWatch(id) {
+      const w = appState.watches.find(x => x.id === id);
+      if (!w) return;
+      clearDiscovery();
+      document.getElementById("watchId").value = w.id;
+      document.getElementById("watchName").value = w.name;
+      document.getElementById("watchUrl").value = w.bms_url;
+      document.getElementById("watchTheatres").value = w.theatres;
+      document.getElementById("watchScreens").value = w.screens || "";
+      const savedTheatres = w.theatres.split(",").map(value => value.trim().toLowerCase());
+      const cinema = [...cinemaCatalog.values()].find(item => savedTheatres.includes(item.match.toLowerCase()));
+      catalogTheatre.value = cinema?.name ?? "";
+      if (!catalogTheatre.disabled) updateCatalogScreens();
+      document.getElementById("watchDates").value = w.dates;
+      document.getElementById("watchPeriods").value = w.time_periods;
+      document.getElementById("watchShowTimes").value = w.show_times;
+      document.getElementById("watchRows").value = w.watch_rows;
+      document.getElementById("watchAdj").value = w.min_adjacent_seats || 1;
+      document.getElementById("chkRelease").checked = !!w.notify_ticket_release;
+      document.getElementById("chkNewShow").checked = !!w.notify_new_show;
+      document.getElementById("chkCatBack").checked = !!w.notify_category_back;
+      document.getElementById("chkSeatUnblock").checked = !!w.notify_seat_unblock;
+      document.getElementById("chkInitialSeats").checked = !!w.notify_initial_seats;
+      document.getElementById("formTitle").textContent = "✏️ Edit Watch";
+      document.getElementById("btnCancelEdit").style.display = "inline-block";
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function resetForm() {
+      ["watchId", "watchName", "watchUrl", "watchTheatres", "watchScreens", "watchDates", "watchPeriods", "watchShowTimes", "watchRows"].forEach(id => {
+        document.getElementById(id).value = "";
+      });
+      document.getElementById("watchAdj").value = 1;
+      catalogTheatre.value = "";
+      if (!catalogTheatre.disabled) updateCatalogScreens();
+      ["chkRelease", "chkNewShow", "chkCatBack", "chkSeatUnblock", "chkInitialSeats"].forEach(id => {
+        document.getElementById(id).checked = true;
+      });
+      document.getElementById("formTitle").textContent = "➕ Add Movie / Theatre / Seat Watch";
+      document.getElementById("btnCancelEdit").style.display = "none";
+      clearDiscovery();
+    }
+
+    async function toggleWatch(id) {
+      await api(`/api/watches/${encodeURIComponent(id)}/toggle`, { method: "POST" });
+      await loadStatus();
+    }
+
+    async function deleteWatch(id) {
+      if (!confirm("Delete this watch?")) return;
+      await api(`/api/watches/${encodeURIComponent(id)}`, { method: "DELETE" });
+      showToast("Watch deleted.");
+      await loadStatus();
+    }
+
+    async function checkOne(id) {
+      showToast("Checking watch...");
+      try {
+        await api(`/api/watches/${encodeURIComponent(id)}/check`, { method: "POST" });
+        await loadStatus();
+        showToast("Check completed.");
+      } catch (e) {
+        showToast(e.message, true);
+      }
+    }
+
+    async function checkNow() {
+      const btn = document.getElementById("btnCheckNow");
+      btn.disabled = true;
+      showToast("Running check across all enabled watches...");
+      try {
+        await api("/api/monitor/check-now", { method: "POST" });
+        await loadStatus();
+        showToast("All checks completed.");
+      } catch (e) {
+        showToast(e.message, true);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function toggleMonitor(start) {
+      await api(`/api/monitor/${start ? "start" : "stop"}`, { method: "POST" });
+      await loadStatus();
+      showToast(start ? "Monitor started." : "Monitor paused.");
+    }
+
+    async function saveSettings() {
+      const payload = {
+        telegram_bot_token: document.getElementById("setTgToken").value.trim(),
+        telegram_chat_id: document.getElementById("setTgChat").value.trim(),
+        check_interval_sec: parseInt(document.getElementById("setInterval").value || "60", 10),
+        seat_fetch_mode: document.getElementById("setSeatMode").value,
+        bms_cookie: document.getElementById("setCookie").value.trim(),
+        seat_api_url: document.getElementById("setSeatApiUrl").value.trim(),
+      };
+      try {
+        const res = await api("/api/settings", { method: "POST", body: JSON.stringify(payload) });
+        document.getElementById("setTgToken").value = "";
+        document.getElementById("setCookie").value = "";
+        fillSettingsForm(cloudMode ? {...res.settings, seat_fetch_mode: "api"} : res.settings);
+        await loadStatus();
+        showToast("Settings saved!");
+      } catch (e) {
+        showToast(e.message, true);
+      }
+    }
+
+    async function testTelegram() {
+      try {
+        const res = await api("/api/telegram/test", {
+          method: "POST",
+          body: JSON.stringify({
+            telegram_bot_token: document.getElementById("setTgToken").value.trim(),
+            telegram_chat_id: document.getElementById("setTgChat").value.trim(),
+          }),
+        });
+        showToast(res.message || "Test Telegram sent!");
+        await loadStatus();
+      } catch (e) {
+        showToast(e.message, true);
+      }
+    }
+
+    async function inspectSeats(watchId, bmsUrl, venueCode, sessionId, venueName, dateCode, showTime) {
+      activeSeatWatchId = watchId;
+      document.getElementById("seatModal").style.display = "flex";
+      document.getElementById("seatModalTitle").textContent = `💺 ${venueName} — ${showTime}`;
+      document.getElementById("seatModalSub").textContent = `Date: ${dateCode} | Session: ${sessionId}`;
+      document.getElementById("seatModalBody").innerHTML = `<div class="hint">Fetching seat layout from BookMyShow...</div>`;
+
+      try {
+        const res = await api("/api/seat-layout", {
+          method: "POST",
+          body: JSON.stringify({
+            bms_url: bmsUrl, venue_code: venueCode, session_id: sessionId,
+            venue_name: venueName, date_code: dateCode, show_time: showTime,
+          }),
+        });
+        const layout = res.layout;
+        if (layout.error && !Object.keys(layout.rows || {}).length) {
+          document.getElementById("seatModalBody").innerHTML =
+            `<div class="log-entry">⚠️ ${esc(layout.error)}<div class="hint" style="margin-top:6px;">Tip: If BookMyShow blocks direct seat-layout requests, paste your BMS browser cookie in Settings or switch Seat Fetch Mode to Playwright Browser.</div></div>`;
+          return;
+        }
+        const rowsHtml = Object.entries(layout.rows || {}).map(([rowId, seats]) => `
+          <div class="seat-row">
+            <div class="seat-row-lbl">${esc(rowId)}</div>
+            <div class="seat-cells">
+              ${seats.map(s => `<span class="seat-box seat-${esc(s.status)}" title="${esc(s.seat_id)} (${esc(s.status)})">${esc(s.number || s.seat_id)}</span>`).join("")}
+            </div>
+            <button class="sm" data-watch-row="${esc(rowId)}">+ Watch Row ${esc(rowId)}</button>
+          </div>
+        `).join("");
+        document.getElementById("seatModalBody").innerHTML = rowsHtml || `<div class="hint">No seats returned.</div>`;
+        document.getElementById("seatModalBody").onclick = event => {
+          const button = event.target.closest("[data-watch-row]");
+          if (button) addRowToWatch(button.dataset.watchRow);
+        };
+      } catch (e) {
+        document.getElementById("seatModalBody").innerHTML = `<div class="log-entry">❌ ${esc(e.message)}</div>`;
+      }
+    }
+
+    async function addRowToWatch(rowId) {
+      const w = appState.watches.find(x => x.id === activeSeatWatchId);
+      if (!w) return;
+      const existing = w.watch_rows ? w.watch_rows.split(",").map(s => s.trim().toUpperCase()).filter(Boolean) : [];
+      if (!existing.includes(rowId.toUpperCase())) existing.push(rowId.toUpperCase());
+      w.watch_rows = existing.join(", ");
+      w.notify_seat_unblock = true;
+      await api("/api/watches", { method: "POST", body: JSON.stringify(w) });
+      await loadStatus();
+      showToast(`Added Row ${rowId} to watch "${w.name}"!`);
+    }
+
+    function closeSeatModal() {
+      document.getElementById("seatModal").style.display = "none";
+    }
+
+    async function initializeDashboard() {
+      try {
+        cloudMode = Boolean((await api("/api/cloud")).cloud);
+      } catch {
+        cloudMode = false;
+      }
+      if (cloudMode) {
+        const login = document.getElementById("cloudLogin");
+        const dashboard = document.getElementById("dashboard");
+        const signOut = document.getElementById("cloudSignOut");
+        dashboard.hidden = true;
+        login.hidden = false;
+        signOut.onclick = () => location.reload();
+        login.onsubmit = async event => {
+          event.preventDefault();
+          const field = document.getElementById("cloudAccessKey");
+          dashboardKey = field.value.trim();
+          try {
+            await api("/api/status");
+            field.value = "";
+            login.hidden = true;
+            dashboard.hidden = false;
+            signOut.hidden = false;
+            loadCinemaCatalog();
+            await loadStatus(true);
+          } catch (error) {
+            dashboardKey = "";
+            showToast(error.message, true);
+          }
+        };
+      } else {
+        loadCinemaCatalog();
+        await loadStatus(true);
+      }
+      setInterval(() => {
+        if (!cloudMode || dashboardKey) loadStatus(false);
+      }, cloudMode ? 20000 : 8000);
+    }
+
+    initializeDashboard();
+  </script>
+</body>
+</html>
