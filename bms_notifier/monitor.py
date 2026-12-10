@@ -215,13 +215,17 @@ class MonitorService:
         link = parse_bms_url(watch.bms_url)
         pinned = all(link.get(key) for key in ("venue_code", "session_id", "date_code"))
         direct_seat_show = None
+        link_note = ""
         if pinned:
             identity = link["venue_code"], link["session_id"], link["date_code"]
-            filtered = [
+            linked_shows = [
                 show for show in all_shows
                 if (show.venue_code.upper(), show.session_id, show.date_code) == identity
             ]
-            if not filtered:
+            filtered = filter_shows(linked_shows, show_times=watch.show_times)
+            if linked_shows and not filtered:
+                link_note = "Linked booking session has a different showtime. Seat check skipped."
+            if not linked_shows:
                 venue_name = next(
                     (show.venue_name for show in all_shows if show.venue_code.upper() == identity[0]),
                     identity[0],
@@ -257,7 +261,7 @@ class MonitorService:
         events: list[ChangeEvent] = detect_show_changes(old_state, new_state, watch)
 
         # Seat-row unblock detection
-        seat_errors: list[str] = []
+        seat_errors: list[str] = [link_note] if link_note else []
         eligible = [show for show in filtered if show.session_id and show.venue_code]
         if direct_seat_show is not None:
             eligible.append(direct_seat_show)
