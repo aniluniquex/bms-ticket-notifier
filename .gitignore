@@ -9,3 +9,8 @@ wheels/
 # Virtual environments
 .venv
 .env
+bms_notifier.db
+bms_notifier.db-*
+bms_state.json
+cloud/assets/
+cloud/.wrangler/
