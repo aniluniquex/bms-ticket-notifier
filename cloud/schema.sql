@@ -1,0 +1,3 @@
+CREATE TABLE IF NOT EXISTS checkpoint (id INTEGER PRIMARY KEY CHECK (id = 1), snapshot TEXT NOT NULL, dashboard TEXT NOT NULL, running INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, path TEXT NOT NULL, method TEXT NOT NULL, body TEXT NOT NULL, created_at INTEGER NOT NULL, result TEXT, status INTEGER);
+CREATE INDEX IF NOT EXISTS jobs_created ON jobs(created_at);
