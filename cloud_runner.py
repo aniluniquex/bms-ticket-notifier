@@ -23,7 +23,7 @@ from bms_notifier.web.server import create_server
 
 
 def request_json(url, method="GET", body=None, key=""):
-    headers = {"Accept": "application/json"}
+    headers = {"Accept": "application/json", "User-Agent": "BMS-Ticket-Notifier/1.0"}
     if key:
         headers["Authorization"] = f"Bearer {key}"
     if body is not None:
@@ -33,7 +33,13 @@ def request_json(url, method="GET", body=None, key=""):
         with urlopen(request, timeout=150) as response:
             return response.status, json.load(response)
     except HTTPError as error:
-        return error.code, json.load(error)
+        try:
+            result = json.load(error)
+        except ValueError:
+            result = {}
+        if error.headers.get("cf-mitigated") == "challenge":
+            result = {"edge_challenge": True}
+        return error.code, result
 
 
 def snapshot_database(db_path):
@@ -58,7 +64,8 @@ def due(dashboard, interval):
 def run_cycle(endpoint, key, token, manual=False):
     status, checkpoint = request_json(endpoint, key=key)
     if status != 200:
-        raise RuntimeError(f"Could not load cloud state (HTTP {status}).")
+        hint = " Edge challenge received." if checkpoint.get("edge_challenge") else ""
+        raise RuntimeError(f"Could not load cloud state (HTTP {status}).{hint}")
 
     with TemporaryDirectory() as temp:
         db_path = Path(temp) / "cloud.db"
