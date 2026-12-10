@@ -1,0 +1,56 @@
+name: Deploy Free Cloud Dashboard
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bms-dashboard-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_D1_DATABASE_ID: ${{ vars.CLOUDFLARE_D1_DATABASE_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      RUNNER_KEY: ${{ secrets.CLOUD_RUNNER_KEY }}
+      DASHBOARD_KEY: ${{ secrets.CLOUD_DASHBOARD_KEY }}
+      TMDB_READ_TOKEN: ${{ secrets.TMDB_READ_TOKEN }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Test dashboard API
+        run: node tests/test_cloud_worker.mjs
+      - name: Deploy Dashboard
+        shell: bash
+        run: |
+          set -euo pipefail
+          node cloud/build.mjs
+          node --input-type=module <<'JS'
+          import { readFileSync, writeFileSync } from "node:fs";
+          import { join } from "node:path";
+          const e = process.env;
+          const id = e.CLOUDFLARE_D1_DATABASE_ID;
+          if (!/^[a-f0-9-]{36}$/i.test(id) || !e.CLOUDFLARE_ACCOUNT_ID || !e.CLOUDFLARE_API_TOKEN ||
+              !e.RUNNER_KEY || !e.DASHBOARD_KEY || e.RUNNER_KEY.length < 32 ||
+              e.DASHBOARD_KEY.length < 32 || e.RUNNER_KEY === e.DASHBOARD_KEY) {
+            throw new Error("Configure the Cloudflare values and two distinct 32+ character access keys.");
+          }
+          const file = "cloud/wrangler.toml";
+          writeFileSync(file, readFileSync(file, "utf8").replace("REPLACE_WITH_D1_DATABASE_ID", id));
+          const secrets = { RUNNER_KEY: e.RUNNER_KEY, DASHBOARD_KEY: e.DASHBOARD_KEY };
+          if (e.TMDB_READ_TOKEN) secrets.TMDB_READ_TOKEN = e.TMDB_READ_TOKEN;
+          writeFileSync(join(e.RUNNER_TEMP, "bms-worker-secrets.json"), JSON.stringify(secrets), {mode: 0o600});
+          JS
+          npx --yes wrangler@4 d1 execute bms-ticket-notifier --remote --config cloud/wrangler.toml --file cloud/schema.sql
+          npx --yes wrangler@4 deploy --config cloud/wrangler.toml --secrets-file "$RUNNER_TEMP/bms-worker-secrets.json"
